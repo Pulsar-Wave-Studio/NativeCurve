@@ -1,5 +1,6 @@
 {
-    "name": "NativeCurve",
+    "name": "Amarcolina.NativeCurve",
+    "rootNamespace": "Amarcolina.NativeCurve",
     "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],

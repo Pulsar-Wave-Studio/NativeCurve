@@ -1,11 +1,14 @@
 {
-    "name": "NativeCurve.Tests",
+    "name": "Amarcolina.NativeCurve.Tests",
+    "rootNamespace": "Amarcolina.NativeCurve.Tests",
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "NativeCurve"
+        "Amarcolina.NativeCurve"
     ],
-    "includePlatforms": [],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": true,
