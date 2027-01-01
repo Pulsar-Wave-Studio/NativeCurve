@@ -1,7 +1,9 @@
-﻿using NUnit.Framework;
+﻿using System;
+using NUnit.Framework;
 using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 
 namespace Amarcolina.NativeCurve.Tests
@@ -143,9 +145,9 @@ namespace Amarcolina.NativeCurve.Tests
         public void TestCanDeallocateOnJobCompletion([Values(Allocator.Persistent, Allocator.TempJob)] Allocator allocator)
         {
             _curveRef = new AnimationCurve(new Keyframe(0, 0), new Keyframe(1, 1));
-            var toTest = new NativeCurve(_curveRef, allocator);
+            NativeCurve toTest = new NativeCurve(_curveRef, allocator);
 
-            var job = new JobThatDeallocates()
+            JobHandle job = new JobThatDeallocates()
             {
                 Curve = toTest
             }.Schedule();
@@ -153,7 +155,7 @@ namespace Amarcolina.NativeCurve.Tests
             job.Complete();
 
             //We expect that trying to dispose again throws an exception
-            Assert.That(() => toTest.Dispose(), Throws.InvalidOperationException);
+            Assert.That(() => toTest.Dispose(), Throws.InstanceOf<ObjectDisposedException>());
         }
 
         [Test]

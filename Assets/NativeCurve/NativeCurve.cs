@@ -12,8 +12,8 @@ namespace Amarcolina.NativeCurve
     public static class NativeCurveExtensions
     {
         /// <summary>
-        /// Constructs a new NativeCurve from the given AnimationCurve.  Note that the returned curve still
-        /// must be manually disposed.
+        /// Constructs a new NativeCurve from the given AnimationCurve.
+        /// Note that the returned curve still must be manually disposed.
         /// </summary>
         public static NativeCurve ToNative(this AnimationCurve curve, Allocator allocator = Allocator.TempJob)
         {
@@ -22,13 +22,12 @@ namespace Amarcolina.NativeCurve
     }
 
     /// <summary>
-    /// NativeCurve is a simple re-implementation of AnimationCurve in a Job/Burst friendly way.  This container
-    /// can be constructed directly from an AnimationCurve, or by using an array of keyframes.  Once created this
-    /// container cannot be modified, which makes it very safe to use from multiple threads at once.
+    /// NativeCurve is a simple re-implementation of AnimationCurve in a Job/Burst friendly way.
+    /// This container can be constructed directly from an AnimationCurve, or by using an array of keyframes.
+    /// Once created this container cannot be modified, which makes it very safe to use from multiple threads at once.
     /// 
-    /// This container must be manually disposed of when you are finished with it, by calling Dispose. Alternatively 
-    /// you can also attribute it with [DeallocateOnJobCompletion] and it will be automatically disposed of when that
-    /// job is finished.
+    /// This container must be manually disposed of when you are finished with it, by calling Dispose.
+    /// Alternatively you can also attribute it with [DeallocateOnJobCompletion] and it will be automatically disposed of when that job is finished.
     /// 
     /// NOTE that this curve representation does not currently support custom curve weights!
     /// </summary>
@@ -38,19 +37,37 @@ namespace Amarcolina.NativeCurve
     [StructLayout(LayoutKind.Sequential)]
     public struct NativeCurve : IDisposable
     {
+        private const float TOLERANCE = 0.0001f;
 
-#region API
+        [StructLayout(LayoutKind.Sequential)]
+        public struct KeyFrame
+        {
+            public float Time;
+            public float Value;
+            public float InTangent, OutTangent;
+
+            public static implicit operator KeyFrame(Keyframe keyframe)
+            {
+                return new KeyFrame()
+                {
+                    Time = keyframe.time,
+                    Value = keyframe.value,
+                    InTangent = keyframe.inTangent,
+                    OutTangent = keyframe.outTangent
+                };
+            }
+        }
 
         /// <summary>
-        /// Returns whether or not this NativeCurve has been created or not.  Once disposed
-        /// this method will return false.
+        /// Returns whether this NativeCurve has been created or not.
+        /// Once disposed this method will return false.
         /// </summary>
         public bool IsCreated => m_Buffer != IntPtr.Zero;
 
         /// <summary>
         /// Returns the number of keyframes stored in this curve container.
         /// </summary>
-        public int Count => _count;
+        public int Count { get; private set; }
 
         /// <summary>
         /// Returns the start time of this curve in seconds.
@@ -106,7 +123,7 @@ namespace Amarcolina.NativeCurve
             {
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
                 AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
-                if(index < 0 || index >= _count)
+                if(index < 0 || index >= Count)
                 {
                     throw new IndexOutOfRangeException();
                 }
@@ -125,13 +142,27 @@ namespace Amarcolina.NativeCurve
             }
         }
 
+
+        private float _startTime;
+        private float _endTime;
+
+        private WrapMode _preWrapMode, _postWrapMode;
+
+        [NativeDisableUnsafePtrRestriction] private IntPtr m_Buffer;
+        private Allocator m_AllocatorLabel;
+
+#if ENABLE_UNITY_COLLECTIONS_CHECKS
+        internal AtomicSafetyHandle m_Safety;
+#endif
+
+
         /// <summary>
         /// Constructs a new NativeCurve that is an exact copy of the input AnimationCurve.
         /// </summary>
         public NativeCurve(AnimationCurve curve, Allocator allocator = Allocator.Persistent)
             : this(curve.length, allocator, curve.preWrapMode, curve.postWrapMode)
         {
-            for(int i = 0; i < _count; i++)
+            for(int i = 0; i < Count; i++)
             {
                 this[i] = curve[i];
             }
@@ -140,13 +171,13 @@ namespace Amarcolina.NativeCurve
         }
 
         /// <summary>
-        /// Constructs a new NativeCurve given a list of Keyframes.  Can optionally specify the
-        /// pre and post wrap modes.
+        /// Constructs a new NativeCurve given a list of Keyframes.
+        /// Can optionally specify the pre and post wrap modes.
         /// </summary>
         public NativeCurve(IList<Keyframe> keyframes, Allocator allocator = Allocator.Persistent, WrapMode preWrapMode = WrapMode.Clamp, WrapMode postWrapMode = WrapMode.Clamp)
             : this(keyframes.Count, allocator, preWrapMode, postWrapMode)
         {
-            for(int i = 0; i < _count; i++)
+            for(int i = 0; i < Count; i++)
             {
                 this[i] = keyframes[i];
             }
@@ -155,13 +186,13 @@ namespace Amarcolina.NativeCurve
         }
 
         /// <summary>
-        /// Constructs a new NativeCurve given a list of KeyFrames.  Can optionally specify the
-        /// pre and post wrap modes.
+        /// Constructs a new NativeCurve given a list of KeyFrames.
+        /// Can optionally specify the pre and post wrap modes.
         /// </summary>
         public NativeCurve(IList<KeyFrame> keyframes, Allocator allocator = Allocator.Persistent, WrapMode preWrapMode = WrapMode.Clamp, WrapMode postWrapMode = WrapMode.Clamp)
             : this(keyframes.Count, allocator, preWrapMode, postWrapMode)
         {
-            for(int i = 0; i < _count; i++)
+            for(int i = 0; i < Count; i++)
             {
                 this[i] = keyframes[i];
             }
@@ -170,13 +201,13 @@ namespace Amarcolina.NativeCurve
         }
 
         /// <summary>
-        /// Constructs a new NativeCurve given a native slice of KeyFrames.  Can optionally specify the
-        /// pre and post wrap modes.
+        /// Constructs a new NativeCurve given a native slice of KeyFrames.
+        /// Can optionally specify the pre and post wrap modes.
         /// </summary>
         public NativeCurve(NativeSlice<KeyFrame> keyframes, Allocator allocator = Allocator.Persistent, WrapMode preWrapMode = WrapMode.Clamp, WrapMode postWrapMode = WrapMode.Clamp)
             : this(keyframes.Length, allocator, preWrapMode, postWrapMode)
         {
-            for(int i = 0; i < _count; i++)
+            for(int i = 0; i < Count; i++)
             {
                 this[i] = keyframes[i];
             }
@@ -184,22 +215,58 @@ namespace Amarcolina.NativeCurve
             Init();
         }
 
+        private NativeCurve(int keyframes, Allocator allocator, WrapMode preWrapMode, WrapMode postWrapMode)
+        {
+#if ENABLE_UNITY_COLLECTIONS_CHECKS
+            if(keyframes <= 0)
+            {
+                throw new ArgumentException("The number of keyframes must be greater than zero.");
+            }
+
+            switch(allocator)
+            {
+                case Allocator.Persistent:
+                case Allocator.Temp:
+                case Allocator.TempJob:
+                    break;
+                default:
+                    throw new ArgumentException($"Expected an allocator type of Persistent, Temp, or TempJob, but got {allocator}.");
+            }
+
+            m_Safety = CollectionHelper.CreateSafetyHandle(allocator);
+#endif
+
+            Count = keyframes;
+            _preWrapMode = preWrapMode;
+            _postWrapMode = postWrapMode;
+
+            _startTime = 0;
+            _endTime = 0;
+            unsafe
+            {
+                m_Buffer = (IntPtr)UnsafeUtility.MallocTracked(UnsafeUtility.SizeOf<KeyFrame>() * Count, UnsafeUtility.AlignOf<KeyFrame>(), allocator, 0);
+                m_AllocatorLabel = allocator;
+            }
+        }
+
         /// <summary>
-        /// Disposed of this container.  Once disposed, it cannot be used.
+        /// Disposed of this container.
+        /// Once disposed, it cannot be used.
         /// </summary>
         public void Dispose()
         {
-
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
-            DisposeSentinel.Dispose(ref m_Safety, ref m_DisposeSentinel);
+            CollectionHelper.DisposeSafetyHandle(ref m_Safety);
+            m_Safety = default;
 #endif
-            _count = 0;
+
+            Count = 0;
 
             if(m_Buffer != IntPtr.Zero)
             {
                 unsafe
                 {
-                    UnsafeUtility.Free((void*)m_Buffer, m_AllocatorLabel);
+                    UnsafeUtility.FreeTracked((void*)m_Buffer, m_AllocatorLabel);
                     m_Buffer = IntPtr.Zero;
                 }
             }
@@ -213,7 +280,7 @@ namespace Amarcolina.NativeCurve
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
             AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
 #endif
-            if(_count == 1)
+            if(Count == 1)
             {
                 return this[0].Value;
             }
@@ -228,7 +295,7 @@ namespace Amarcolina.NativeCurve
             }
 
             int lowerBound = 0;
-            int upperBound = _count - 1;
+            int upperBound = Count - 1;
 
             while(true)
             {
@@ -258,85 +325,13 @@ namespace Amarcolina.NativeCurve
             return EvalCurved(this[lowerBound], this[upperBound], t);
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        public struct KeyFrame
-        {
-            public float Time;
-            public float Value;
-            public float InTangent, OutTangent;
-
-            public static implicit operator KeyFrame(Keyframe keyframe)
-            {
-                return new KeyFrame()
-                {
-                    Time = keyframe.time,
-                    Value = keyframe.value,
-                    InTangent = keyframe.inTangent,
-                    OutTangent = keyframe.outTangent
-                };
-            }
-        }
-
-#endregion
-
-#region IMPLEMENTATION
-
-        private int _count;
-        private float _startTime;
-        private float _endTime;
-
-        private WrapMode _preWrapMode, _postWrapMode;
-
-        [NativeDisableUnsafePtrRestriction] private IntPtr m_Buffer;
-        private Allocator m_AllocatorLabel;
-
-#if ENABLE_UNITY_COLLECTIONS_CHECKS
-        internal AtomicSafetyHandle m_Safety;
-
-        [NativeSetClassTypeToNullOnSchedule] DisposeSentinel m_DisposeSentinel;
-#endif
-
-        private NativeCurve(int keyframes, Allocator allocator, WrapMode preWrapMode, WrapMode postWrapMode)
-        {
-#if ENABLE_UNITY_COLLECTIONS_CHECKS
-            if(keyframes <= 0)
-            {
-                throw new ArgumentException("The number of keyframes must be greater than zero.");
-            }
-
-            switch(allocator)
-            {
-                case Allocator.Persistent:
-                case Allocator.Temp:
-                case Allocator.TempJob:
-                    break;
-                default:
-                    throw new ArgumentException($"Expected an allocator type of Persistent, Temp, or TempJob, but got {allocator}.");
-            }
-
-            DisposeSentinel.Create(out m_Safety, out m_DisposeSentinel, 1, allocator);
-#endif
-
-            _count = keyframes;
-            _preWrapMode = preWrapMode;
-            _postWrapMode = postWrapMode;
-
-            _startTime = 0;
-            _endTime = 0;
-            unsafe
-            {
-                m_Buffer = (IntPtr)UnsafeUtility.Malloc(UnsafeUtility.SizeOf<KeyFrame>() * _count, UnsafeUtility.AlignOf<KeyFrame>(), allocator);
-                m_AllocatorLabel = allocator;
-            }
-        }
-
         private void Init()
         {
             _startTime = this[0].Time;
-            _endTime = this[_count - 1].Time;
+            _endTime = this[Count - 1].Time;
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
-            for(int i = 0; i < _count; i++)
+            for(int i = 0; i < Count; i++)
             {
                 KeyFrame kf = this[i];
                 if(float.IsNaN(kf.Value) || float.IsInfinity(kf.Value))
@@ -355,20 +350,20 @@ namespace Amarcolina.NativeCurve
                 }
             }
 
-            if(_count >= 2)
+            if(Count >= 2)
             {
-                if(this[0].Time == this[1].Time)
+                if(Math.Abs(this[0].Time - this[1].Time) < TOLERANCE)
                 {
                     throw new ArgumentException("The first two keyframes of a NativeCurve cannot have the same time.");
                 }
 
-                if(this[_count - 1].Time == this[_count - 2].Time)
+                if(Math.Abs(this[Count - 1].Time - this[Count - 2].Time) < TOLERANCE)
                 {
                     throw new ArgumentException("The last two keyframes of a NativeCurve cannot have the same time.");
                 }
             }
 
-            for(int i = 1; i < _count; i++)
+            for(int i = 1; i < Count; i++)
             {
                 float t0 = this[i - 1].Time;
                 float t1 = this[i].Time;
@@ -382,18 +377,12 @@ namespace Amarcolina.NativeCurve
 
         private void AdjustTimeWithMode(ref float t, WrapMode mode)
         {
-            switch(mode)
+            t = mode switch
             {
-                case WrapMode.Loop:
-                    t = _startTime + Mathf.Repeat(t - _startTime, _endTime - _startTime);
-                    break;
-                case WrapMode.PingPong:
-                    t = _startTime + Mathf.PingPong(t - _startTime, _endTime - _startTime);
-                    break;
-                default:
-                    t = Mathf.Clamp(t, _startTime, _endTime);
-                    break;
-            }
+                WrapMode.Loop => _startTime + Mathf.Repeat(t - _startTime, _endTime - _startTime),
+                WrapMode.PingPong => _startTime + Mathf.PingPong(t - _startTime, _endTime - _startTime),
+                _ => Mathf.Clamp(t, _startTime, _endTime)
+            };
         }
 
         private static float EvalCurved(KeyFrame keyframe0, KeyFrame keyframe1, float time)
@@ -419,8 +408,5 @@ namespace Amarcolina.NativeCurve
 
             return a * keyframe0.Value + b * m0 + c * m1 + d * keyframe1.Value;
         }
-
-#endregion
-
     }
 }
