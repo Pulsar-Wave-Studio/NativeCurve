@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Diagnostics;
 using NUnit.Framework;
 using Unity.Collections;
 using Unity.Jobs;
+using Unity.Jobs.LowLevel.Unsafe;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -177,6 +179,63 @@ namespace Amarcolina.NativeCurve.Tests
             }
         }
 
+        [Test]
+        public void TestDisposingWhileJobIsScheduledThrowsException()
+        {
+            InconclusiveIfNoSafety();
+            InconclusiveIfNoJobDebugger();
+
+            _curveRef = new AnimationCurve(new Keyframe(0, 0), new Keyframe(1, 1));
+            _curveNat = new NativeCurve(_curveRef);
+
+            JobHandle handle = new EmptyCurveJob() { Curve = _curveNat }.Schedule();
+            try
+            {
+                Assert.That(() => { _curveNat.Dispose(); }, Throws.InvalidOperationException);
+            }
+            finally
+            {
+                handle.Complete();
+            }
+
+            //The failed Dispose must not have modified the curve
+            Assert.That(_curveNat.Count, Is.EqualTo(2));
+            AssertCurvesEqual();
+        }
+
+        [Test]
+        public void TestUsingCopyAfterDisposingThrowsException()
+        {
+            InconclusiveIfNoSafety();
+
+            _curveRef = new AnimationCurve(new Keyframe(0, 0), new Keyframe(1, 1));
+            _curveNat = new NativeCurve(_curveRef);
+
+            var curveCopy = _curveNat;
+            _curveNat.Dispose();
+
+            //Evaluate is checked first because it only reads, Dispose would free the memory twice if the safety check is missing
+            Assert.That(() => { curveCopy.Evaluate(0.5f); }, Throws.InstanceOf<ObjectDisposedException>());
+            Assert.That(() => { curveCopy.Dispose(); }, Throws.InstanceOf<ObjectDisposedException>());
+        }
+
+        [Test]
+        public void TestEvaluatingAfterDisposingThrowsException()
+        {
+            _curveNat = new NativeCurve(new AnimationCurve(new Keyframe(0, 0), new Keyframe(1, 1)));
+            _curveNat.Dispose();
+
+            Assert.That(() => { _curveNat.Evaluate(0.5f); }, Throws.InstanceOf<ObjectDisposedException>());
+        }
+
+        //Does not access the curve, so that a missing safety check fails the test instead of using freed memory
+        private struct EmptyCurveJob : IJob
+        {
+            public NativeCurve Curve;
+
+            public void Execute() { }
+        }
+
         private struct JobThatDeallocates : IJob
         {
             [DeallocateOnJobCompletion] public NativeCurve Curve;
@@ -193,6 +252,30 @@ namespace Amarcolina.NativeCurve.Tests
             {
                 Results[index] = Curve.Evaluate(index / (float)Results.Length);
             }
+        }
+
+        private void InconclusiveIfNoSafety()
+        {
+            bool isOn = false;
+            CheckSafetyChecks(ref isOn);
+            if(!isOn)
+            {
+                Assert.Inconclusive("This test requires safety checks");
+            }
+        }
+
+        private void InconclusiveIfNoJobDebugger()
+        {
+            if(!JobsUtility.JobDebuggerEnabled)
+            {
+                Assert.Inconclusive("This test requires the jobs debugger");
+            }
+        }
+
+        [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
+        private void CheckSafetyChecks(ref bool isOn)
+        {
+            isOn = true;
         }
 
         private void AssertCurvesEqual()

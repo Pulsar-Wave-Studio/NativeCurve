@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Unity.Burst;
 using UnityEngine;
 using UnityEngine.Assertions;
 using Unity.Collections;
@@ -152,7 +153,8 @@ namespace Amarcolina.NativeCurve
         private Allocator m_AllocatorLabel;
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
-        internal AtomicSafetyHandle m_Safety;
+        private AtomicSafetyHandle m_Safety;
+        private static readonly SharedStatic<int> s_staticSafetyId = SharedStatic<int>.GetOrCreate<NativeCurve>();
 #endif
 
 
@@ -234,6 +236,7 @@ namespace Amarcolina.NativeCurve
             }
 
             m_Safety = CollectionHelper.CreateSafetyHandle(allocator);
+            CollectionHelper.SetStaticSafetyId<NativeCurve>(ref m_Safety, ref s_staticSafetyId.Data);
 #endif
 
             Count = keyframes;
@@ -255,9 +258,13 @@ namespace Amarcolina.NativeCurve
         /// </summary>
         public void Dispose()
         {
+            if (!IsCreated)
+            {
+                return;
+            }
+
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
             CollectionHelper.DisposeSafetyHandle(ref m_Safety);
-            m_Safety = default;
 #endif
 
             Count = 0;
@@ -352,12 +359,14 @@ namespace Amarcolina.NativeCurve
 
             if(Count >= 2)
             {
-                if(Math.Abs(this[0].Time - this[1].Time) < TOLERANCE)
+                // ReSharper disable once CompareOfFloatsByEqualityOperator Reason: we only care about exact equality to protect against division by 0
+                if(this[0].Time == this[1].Time)
                 {
                     throw new ArgumentException("The first two keyframes of a NativeCurve cannot have the same time.");
                 }
 
-                if(Math.Abs(this[Count - 1].Time - this[Count - 2].Time) < TOLERANCE)
+                // ReSharper disable once CompareOfFloatsByEqualityOperator Reason: we only care about exact equality to protect against division by 0
+                if(this[Count - 1].Time == this[Count - 2].Time)
                 {
                     throw new ArgumentException("The last two keyframes of a NativeCurve cannot have the same time.");
                 }
