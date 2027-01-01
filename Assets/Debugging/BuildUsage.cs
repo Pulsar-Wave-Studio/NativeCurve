@@ -1,4 +1,4 @@
-using Unity.Collections;
+using Amarcolina.NativeCurve;
 using UnityEngine;
 
 

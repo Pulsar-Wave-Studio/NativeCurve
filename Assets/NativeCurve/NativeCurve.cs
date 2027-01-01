@@ -5,17 +5,18 @@ using UnityEngine;
 using UnityEngine.Assertions;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
-using static Unity.Collections.LowLevel.Unsafe.UnsafeUtility;
 
-namespace Unity.Collections {
 
-    public static class NativeCurveExtensions {
-
+namespace Amarcolina.NativeCurve
+{
+    public static class NativeCurveExtensions
+    {
         /// <summary>
         /// Constructs a new NativeCurve from the given AnimationCurve.  Note that the returned curve still
         /// must be manually disposed.
         /// </summary>
-        public static NativeCurve ToNative(this AnimationCurve curve, Allocator allocator = Allocator.TempJob) {
+        public static NativeCurve ToNative(this AnimationCurve curve, Allocator allocator = Allocator.TempJob)
+        {
             return new NativeCurve(curve, allocator);
         }
     }
@@ -35,9 +36,10 @@ namespace Unity.Collections {
     [NativeContainerIsReadOnly]
     [NativeContainerSupportsDeallocateOnJobCompletion]
     [StructLayout(LayoutKind.Sequential)]
-    public struct NativeCurve : IDisposable {
+    public struct NativeCurve : IDisposable
+    {
 
-        #region API
+#region API
 
         /// <summary>
         /// Returns whether or not this NativeCurve has been created or not.  Once disposed
@@ -53,8 +55,10 @@ namespace Unity.Collections {
         /// <summary>
         /// Returns the start time of this curve in seconds.
         /// </summary>
-        public float StartTime {
-            get {
+        public float StartTime
+        {
+            get
+            {
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
                 AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
 #endif
@@ -66,8 +70,10 @@ namespace Unity.Collections {
         /// <summary>
         /// Returns the end time of this curve in seconds.
         /// </summary>
-        public float EndTime {
-            get {
+        public float EndTime
+        {
+            get
+            {
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
                 AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
 #endif
@@ -79,8 +85,10 @@ namespace Unity.Collections {
         /// <summary>
         /// Returns the duration of this curve in seconds.
         /// </summary>
-        public float Duration {
-            get {
+        public float Duration
+        {
+            get
+            {
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
                 AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
 #endif
@@ -92,21 +100,27 @@ namespace Unity.Collections {
         /// <summary>
         /// Returns the KeyFrame located at the given index.
         /// </summary>
-        public KeyFrame this[int index] {
-            get {
+        public KeyFrame this[int index]
+        {
+            get
+            {
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
                 AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
-                if (index < 0 || index >= _count) {
+                if(index < 0 || index >= _count)
+                {
                     throw new IndexOutOfRangeException();
                 }
 #endif
-                unsafe {
-                    return ReadArrayElement<KeyFrame>((void*)m_Buffer, index);
+                unsafe
+                {
+                    return UnsafeUtility.ReadArrayElement<KeyFrame>((void*)m_Buffer, index);
                 }
             }
-            private set {
-                unsafe {
-                    WriteArrayElement((void*)m_Buffer, index, value);
+            private set
+            {
+                unsafe
+                {
+                    UnsafeUtility.WriteArrayElement((void*)m_Buffer, index, value);
                 }
             }
         }
@@ -115,10 +129,13 @@ namespace Unity.Collections {
         /// Constructs a new NativeCurve that is an exact copy of the input AnimationCurve.
         /// </summary>
         public NativeCurve(AnimationCurve curve, Allocator allocator = Allocator.Persistent)
-            : this(curve.length, allocator, curve.preWrapMode, curve.postWrapMode) {
-            for (int i = 0; i < _count; i++) {
+            : this(curve.length, allocator, curve.preWrapMode, curve.postWrapMode)
+        {
+            for(int i = 0; i < _count; i++)
+            {
                 this[i] = curve[i];
             }
+
             Init();
         }
 
@@ -127,10 +144,13 @@ namespace Unity.Collections {
         /// pre and post wrap modes.
         /// </summary>
         public NativeCurve(IList<Keyframe> keyframes, Allocator allocator = Allocator.Persistent, WrapMode preWrapMode = WrapMode.Clamp, WrapMode postWrapMode = WrapMode.Clamp)
-            : this(keyframes.Count, allocator, preWrapMode, postWrapMode) {
-            for (int i = 0; i < _count; i++) {
+            : this(keyframes.Count, allocator, preWrapMode, postWrapMode)
+        {
+            for(int i = 0; i < _count; i++)
+            {
                 this[i] = keyframes[i];
             }
+
             Init();
         }
 
@@ -139,10 +159,13 @@ namespace Unity.Collections {
         /// pre and post wrap modes.
         /// </summary>
         public NativeCurve(IList<KeyFrame> keyframes, Allocator allocator = Allocator.Persistent, WrapMode preWrapMode = WrapMode.Clamp, WrapMode postWrapMode = WrapMode.Clamp)
-            : this(keyframes.Count, allocator, preWrapMode, postWrapMode) {
-            for (int i = 0; i < _count; i++) {
+            : this(keyframes.Count, allocator, preWrapMode, postWrapMode)
+        {
+            for(int i = 0; i < _count; i++)
+            {
                 this[i] = keyframes[i];
             }
+
             Init();
         }
 
@@ -151,26 +174,32 @@ namespace Unity.Collections {
         /// pre and post wrap modes.
         /// </summary>
         public NativeCurve(NativeSlice<KeyFrame> keyframes, Allocator allocator = Allocator.Persistent, WrapMode preWrapMode = WrapMode.Clamp, WrapMode postWrapMode = WrapMode.Clamp)
-            : this(keyframes.Length, allocator, preWrapMode, postWrapMode) {
-            for (int i = 0; i < _count; i++) {
+            : this(keyframes.Length, allocator, preWrapMode, postWrapMode)
+        {
+            for(int i = 0; i < _count; i++)
+            {
                 this[i] = keyframes[i];
             }
+
             Init();
         }
 
         /// <summary>
         /// Disposed of this container.  Once disposed, it cannot be used.
         /// </summary>
-        public void Dispose() {
+        public void Dispose()
+        {
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
             DisposeSentinel.Dispose(ref m_Safety, ref m_DisposeSentinel);
 #endif
             _count = 0;
 
-            if (m_Buffer != IntPtr.Zero) {
-                unsafe {
-                    Free((void*)m_Buffer, m_AllocatorLabel);
+            if(m_Buffer != IntPtr.Zero)
+            {
+                unsafe
+                {
+                    UnsafeUtility.Free((void*)m_Buffer, m_AllocatorLabel);
                     m_Buffer = IntPtr.Zero;
                 }
             }
@@ -179,26 +208,33 @@ namespace Unity.Collections {
         /// <summary>
         /// Evaluates the curve at the given time.
         /// </summary>
-        public float Evaluate(float t) {
+        public float Evaluate(float t)
+        {
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
             AtomicSafetyHandle.CheckReadAndThrow(m_Safety);
 #endif
-            if (_count == 1) {
+            if(_count == 1)
+            {
                 return this[0].Value;
             }
 
-            if (t < _startTime) {
+            if(t < _startTime)
+            {
                 AdjustTimeWithMode(ref t, _preWrapMode);
-            } else if (t >= _endTime) {
+            }
+            else if(t >= _endTime)
+            {
                 AdjustTimeWithMode(ref t, _postWrapMode);
             }
 
             int lowerBound = 0;
             int upperBound = _count - 1;
 
-            while (true) {
+            while(true)
+            {
                 //Break out once we have closed the bound
-                if (upperBound == lowerBound + 1) {
+                if(upperBound == lowerBound + 1)
+                {
                     break;
                 }
 
@@ -209,9 +245,12 @@ namespace Unity.Collections {
                 Assert.AreNotEqual(upperBound, midpoint);
 #endif
 
-                if (this[midpoint].Time > t) {
+                if(this[midpoint].Time > t)
+                {
                     upperBound = midpoint;
-                } else {
+                }
+                else
+                {
                     lowerBound = midpoint;
                 }
             }
@@ -220,13 +259,16 @@ namespace Unity.Collections {
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        public struct KeyFrame {
+        public struct KeyFrame
+        {
             public float Time;
             public float Value;
             public float InTangent, OutTangent;
 
-            public static implicit operator KeyFrame(Keyframe keyframe) {
-                return new KeyFrame() {
+            public static implicit operator KeyFrame(Keyframe keyframe)
+            {
+                return new KeyFrame()
+                {
                     Time = keyframe.time,
                     Value = keyframe.value,
                     InTangent = keyframe.inTangent,
@@ -235,9 +277,9 @@ namespace Unity.Collections {
             }
         }
 
-        #endregion
+#endregion
 
-        #region IMPLEMENTATION
+#region IMPLEMENTATION
 
         private int _count;
         private float _startTime;
@@ -245,24 +287,25 @@ namespace Unity.Collections {
 
         private WrapMode _preWrapMode, _postWrapMode;
 
-        [NativeDisableUnsafePtrRestriction]
-        private IntPtr m_Buffer;
+        [NativeDisableUnsafePtrRestriction] private IntPtr m_Buffer;
         private Allocator m_AllocatorLabel;
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
         internal AtomicSafetyHandle m_Safety;
 
-        [NativeSetClassTypeToNullOnSchedule]
-        DisposeSentinel m_DisposeSentinel;
+        [NativeSetClassTypeToNullOnSchedule] DisposeSentinel m_DisposeSentinel;
 #endif
 
-        private NativeCurve(int keyframes, Allocator allocator, WrapMode preWrapMode, WrapMode postWrapMode) {
+        private NativeCurve(int keyframes, Allocator allocator, WrapMode preWrapMode, WrapMode postWrapMode)
+        {
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
-            if (keyframes <= 0) {
+            if(keyframes <= 0)
+            {
                 throw new ArgumentException("The number of keyframes must be greater than zero.");
             }
 
-            switch (allocator) {
+            switch(allocator)
+            {
                 case Allocator.Persistent:
                 case Allocator.Temp:
                 case Allocator.TempJob:
@@ -280,52 +323,67 @@ namespace Unity.Collections {
 
             _startTime = 0;
             _endTime = 0;
-            unsafe {
-                m_Buffer = (IntPtr)Malloc(SizeOf<KeyFrame>() * _count, AlignOf<KeyFrame>(), allocator);
+            unsafe
+            {
+                m_Buffer = (IntPtr)UnsafeUtility.Malloc(UnsafeUtility.SizeOf<KeyFrame>() * _count, UnsafeUtility.AlignOf<KeyFrame>(), allocator);
                 m_AllocatorLabel = allocator;
             }
         }
 
-        private void Init() {
+        private void Init()
+        {
             _startTime = this[0].Time;
             _endTime = this[_count - 1].Time;
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
-            for (int i = 0; i < _count; i++) {
+            for(int i = 0; i < _count; i++)
+            {
                 KeyFrame kf = this[i];
-                if (float.IsNaN(kf.Value) || float.IsInfinity(kf.Value)) {
+                if(float.IsNaN(kf.Value) || float.IsInfinity(kf.Value))
+                {
                     throw new ArgumentException($"KeyFrame {i} had a value of {kf.Value}, which was expected to be finite.");
                 }
-                if (float.IsNaN(kf.Time) || float.IsInfinity(kf.Time)) {
+
+                if(float.IsNaN(kf.Time) || float.IsInfinity(kf.Time))
+                {
                     throw new ArgumentException($"KeyFrame {i} had a time of {kf.Time}, which was expected to be finite.");
                 }
-                if (float.IsNaN(kf.InTangent) || float.IsNaN(kf.OutTangent)) {
+
+                if(float.IsNaN(kf.InTangent) || float.IsNaN(kf.OutTangent))
+                {
                     throw new ArgumentException($"KeyFrame {i} had a tangent that was NaN.");
                 }
             }
 
-            if (_count >= 2) {
-                if (this[0].Time == this[1].Time) {
+            if(_count >= 2)
+            {
+                if(this[0].Time == this[1].Time)
+                {
                     throw new ArgumentException("The first two keyframes of a NativeCurve cannot have the same time.");
                 }
 
-                if (this[_count - 1].Time == this[_count - 2].Time) {
+                if(this[_count - 1].Time == this[_count - 2].Time)
+                {
                     throw new ArgumentException("The last two keyframes of a NativeCurve cannot have the same time.");
                 }
             }
 
-            for (int i = 1; i < _count; i++) {
+            for(int i = 1; i < _count; i++)
+            {
                 float t0 = this[i - 1].Time;
                 float t1 = this[i].Time;
-                if (t0 > t1) {
+                if(t0 > t1)
+                {
                     throw new ArgumentException($"Keyframe {i - 1} at time {t0} should come after Keyframe {i} at time {t1}.");
                 }
             }
 #endif
         }
 
-        private void AdjustTimeWithMode(ref float t, WrapMode mode) {
-            switch (mode) {
+        private void AdjustTimeWithMode(ref float t, WrapMode mode)
+        {
+            switch(mode)
+            {
                 case WrapMode.Loop:
                     t = _startTime + Mathf.Repeat(t - _startTime, _endTime - _startTime);
                     break;
@@ -338,14 +396,16 @@ namespace Unity.Collections {
             }
         }
 
-        private float EvalCurved(KeyFrame keyframe0, KeyFrame keyframe1, float time) {
+        private static float EvalCurved(KeyFrame keyframe0, KeyFrame keyframe1, float time)
+        {
             float dt = keyframe1.Time - keyframe0.Time;
             float t = (time - keyframe0.Time) / dt;
 
             float m0 = keyframe0.OutTangent * dt;
             float m1 = keyframe1.InTangent * dt;
 
-            if (float.IsInfinity(m0) || float.IsInfinity(m1)) {
+            if(float.IsInfinity(m0) || float.IsInfinity(m1))
+            {
                 return keyframe0.Value;
             }
 
@@ -360,6 +420,7 @@ namespace Unity.Collections {
             return a * keyframe0.Value + b * m0 + c * m1 + d * keyframe1.Value;
         }
 
-        #endregion
+#endregion
+
     }
 }
