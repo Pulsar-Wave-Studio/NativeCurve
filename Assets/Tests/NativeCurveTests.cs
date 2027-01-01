@@ -222,6 +222,8 @@ namespace Amarcolina.NativeCurve.Tests
         [Test]
         public void TestEvaluatingAfterDisposingThrowsException()
         {
+            InconclusiveIfNoSafety();
+
             _curveNat = new NativeCurve(new AnimationCurve(new Keyframe(0, 0), new Keyframe(1, 1)));
             _curveNat.Dispose();
 

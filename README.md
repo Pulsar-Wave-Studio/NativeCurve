@@ -9,6 +9,7 @@ Note that this implementation ignores the custom "weighting" that can sometimes 
 # Example Usage
 
 ```csharp
+using Amarcolina.NativeCurve;
 
 void RunJob() {
   AnimationCurve curve = ...

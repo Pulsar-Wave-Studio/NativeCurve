@@ -38,8 +38,6 @@ namespace Amarcolina.NativeCurve
     [StructLayout(LayoutKind.Sequential)]
     public struct NativeCurve : IDisposable
     {
-        private const float TOLERANCE = 0.0001f;
-
         [StructLayout(LayoutKind.Sequential)]
         public struct KeyFrame
         {
