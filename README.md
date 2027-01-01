@@ -33,3 +33,11 @@ public struct MyCurveJob : IJobParallelFor {
   }
 }
 ```
+
+### Unity Version
+This project is tested on Unity 6. It likely works on earlier and later  versions, but no promises.
+
+### License
+
+This project is based on work by [Alex Marcolina (MIT License)](https://github.com/Amarcolina/NativeCurve).
+Modifications and additional code © 2026 [Pulsar Wave Studio](https://github.com/Pulsar-Wave-Studio/NativeCurve), also licensed under the [MIT License](https://github.com/Pulsar-Wave-Studio/NativeCurve/blob/master/LICENSE).
